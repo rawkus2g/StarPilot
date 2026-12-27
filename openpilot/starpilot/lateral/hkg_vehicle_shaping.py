@@ -1070,7 +1070,8 @@ def get_ioniq_5_ff_scale(desired_lateral_accel: float, desired_lateral_jerk: flo
   unwind_taper = 1.0 - (_ioniq_5_side_value(desired_lateral_accel, IONIQ_5_UNWIND_TAPER_LEFT, IONIQ_5_UNWIND_TAPER_RIGHT) *
                          unwind_weight * (0.35 + 0.65 * low_speed_factor))
   sustained_turn_in_scale = 0.0
-  if desired_lateral_accel * desired_lateral_jerk > 0.0:
+  # Share the turn-in phase so the sustained correction vanishes continuously at zero jerk.
+  if turn_in_weight > 0.0:
     sustained_speed_weight = _ioniq_5_sigmoid((max(v_ego, 0.0) - IONIQ_5_SUSTAINED_TURN_IN_FF_SPEED) /
                                               IONIQ_5_SUSTAINED_TURN_IN_FF_SPEED_WIDTH)
     sustained_lat_onset = _ioniq_5_sigmoid((abs_lateral_accel - IONIQ_5_SUSTAINED_TURN_IN_FF_LAT_START) /
@@ -1080,7 +1081,7 @@ def get_ioniq_5_ff_scale(desired_lateral_accel: float, desired_lateral_jerk: flo
     sustained_turn_in_scale = (_ioniq_5_side_value(desired_lateral_accel,
                                                    IONIQ_5_SUSTAINED_TURN_IN_FF_BOOST_LEFT,
                                                    IONIQ_5_SUSTAINED_TURN_IN_FF_BOOST_RIGHT) *
-                               sustained_speed_weight * sustained_lat_onset * sustained_lat_cutoff)
+                               sustained_speed_weight * sustained_lat_onset * sustained_lat_cutoff * turn_in_weight)
   return (1.0 + sustained_turn_in_scale) * (1.0 - base_reduction) * turn_in_boost * max(unwind_taper, 0.0)
 
 def get_ioniq_5_friction_threshold(v_ego: float, desired_lateral_accel: float = 0.0, desired_lateral_jerk: float = 0.0) -> float:
