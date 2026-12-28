@@ -1,0 +1,38 @@
+--- revised.py
++++ scenarios.py
+@@ -102,2 +102,2 @@
+-def simulate(case_ids=ALL_CASES, *, straight=False, vehicle=VEHICLE, stable_conversion=False):
+-  """Return synthetic path error, motion and handoff history for complete 50 s cases."""
++def sensitivity(mapping, *, straight=False, vehicle=VEHICLE):
++  """Replay one conversion hypothesis across the entire synthetic batch."""
+@@ -108,5 +108,13 @@
+-  if type(stable_conversion) is not bool:
+-    raise ValueError("Expected a boolean for the conversion diagnostic")
+-  # This comparison changes the historical simulator's quantization and returned
+-  # feedback conversion together. Physical response per plant unit stays fixed.
+-  units = 409 if stable_conversion else 270
++  case_ids = ALL_CASES
++  # Outgoing scale, returned scale, ceiling, plant divisor and return age in ticks.
++  units, feedback, ceiling, plant, age = {
++    "upstream":      (270, 270, 270, 270, 1),
++    "stable":        (409, 409, 409, 270, 1),
++    "output_only":   (270, 409, 270, 270, 1),
++    "feedback_only": (409, 270, 409, 270, 1),
++    "ceiling":       (270, 270, 409, 270, 1),
++    "upstream_lag":  (270, 270, 270, 270, 2),
++    "stable_lag":    (409, 409, 409, 270, 2),
++    "rescaled":      (409, 409, 409, 409, 1),
++  }[mapping]
++  mismatches = 0
+@@ -183,2 +191,3 @@
+-    applied = np.clip(np.clip(np.rint(mixed * units), -units, units), lower, upper)
+-    limited = abs(mixed - last_applied / units) > 0.01
++    applied = np.clip(np.clip(np.rint(mixed * units), -ceiling, ceiling), lower, upper)
++    limited = abs(mixed - simulated_effort[:, t + 20 - age] / feedback) > 0.01
++    mismatches += np.count_nonzero(limited)
+@@ -187 +196 @@
+-    drive = simulated_effort[indices, t + 20 - batch.delay] * FACTOR / 270 * batch.gain
++    drive = simulated_effort[indices, t + 20 - batch.delay] * FACTOR / plant * batch.gain
+@@ -194 +203 @@
+-  return Motion(path, motion, preference, share)
++  return Motion(path, motion, preference, share), 100 * mismatches / (size * TICKS)
